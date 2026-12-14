@@ -11,7 +11,11 @@ DengueWatch Dhaka is a pure Java 17 and Swing desktop application built for an O
 
 ---
 
-## What It Does (Role Overview)
+## Overview
+
+DengueWatch Dhaka tracks neighborhood-level dengue risk and sanitation work across Dhaka's 48 neighborhoods in 8 city zones. Residents and guests explore the interactive map to see risk colors, recent report counts, and City Corporation notices, and logged-in residents can submit dengue case or standing-water breeding reports. City Corporation officers review incoming reports, update area or whole-zone risk colors, send custom announcements to any zone, and assign municipal cleaners to problem areas. Assigned cleaners then complete a 3-step sanitation checklist (`area cleaned`, `anti-mosquito spray`, `standing water removed`) and submit their work for officer approval.
+
+## Role Overview
 
 | Role | Access | Capabilities |
 | --- | --- | --- |
