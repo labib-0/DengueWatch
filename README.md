@@ -35,8 +35,8 @@ Requires **Java 17 or newer**. Zero external libraries or manual classpath confi
 - **macOS / Linux:** Run `./run.sh` in Terminal.
 
 ### Eclipse IDE (Windows & macOS)
-1. Open **Eclipse IDE** → **File → Open Projects from File System…** (or **New → Java Project** pointing to this folder).
-2. Confirm the project uses **Java 17** (**Properties → Java Compiler**).
+1. Open **Eclipse IDE** → **File → Import… → General → Existing Projects into Workspace** (or **File → Open Projects from File System…**) and select this folder.
+2. Java 17 and the `src` / `resources` source folders are pre-configured via `.project` and `.classpath` (press **F5** to refresh if opened earlier).
 3. Open `src/com/denguewatch/Main.java` and click **Run → Run As → Java Application**.
 
 <details>
