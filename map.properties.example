@@ -1,0 +1,3 @@
+# Copy this file to map.properties (in the project root) and set your CARTO API key.
+# Leave blank or omit map.properties to use the calm faded OpenStreetMap fallback.
+carto.apiKey=
