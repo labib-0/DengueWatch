@@ -290,6 +290,24 @@ public class MapSelfTest {
                 });
             }
 
+            // Simulate 150% HiDPI scaling (Windows 150% / macOS Retina) cleanly at 1100x720
+            SwingUtilities.invokeAndWait(() -> {
+                frame.setSize(1100, 720);
+                frame.validate();
+                frame.doLayout();
+                map.jumpToDhaka();
+                BufferedImage hidpiImg = new BufferedImage(
+                        Math.max(1, (int) Math.round(map.getWidth() * 1.5)),
+                        Math.max(1, (int) Math.round(map.getHeight() * 1.5)),
+                        BufferedImage.TYPE_INT_ARGB);
+                Graphics2D g2 = hidpiImg.createGraphics();
+                g2.scale(1.5, 1.5);
+                map.paintAll(g2);
+                g2.dispose();
+                verifyNoLabelOverlap(map, "150% HiDPI scaling at 1100x720");
+                verifyControlsInsideMap(map, "150% HiDPI scaling at 1100x720");
+            });
+
             // Test Green My Area pin visibility at every zoom + green wording + tooltip non-overlap + High-risk nearby
             SwingUtilities.invokeAndWait(() -> {
                 Block mirpur1 = blockService.requireBlock("Mirpur-1");

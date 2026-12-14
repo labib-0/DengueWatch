@@ -141,20 +141,12 @@ public class MapPositionStore {
         }
 
         Properties props = new Properties();
-        if (Files.exists(PROPERTIES_PATH)) {
-            try (InputStream in = Files.newInputStream(PROPERTIES_PATH)) {
+        try (InputStream in = openPropertiesStream()) {
+            if (in != null) {
                 props.load(in);
-            } catch (IOException ignored) {
-                return;
             }
-        } else {
-            try (InputStream in = getClass().getResourceAsStream("/map_positions.properties")) {
-                if (in != null) {
-                    props.load(in);
-                }
-            } catch (IOException ignored) {
-                return;
-            }
+        } catch (IOException ignored) {
+            return;
         }
 
         for (String name : props.stringPropertyNames()) {
@@ -174,6 +166,30 @@ public class MapPositionStore {
                 // Keep default entry.
             }
         }
+    }
+
+    private InputStream openPropertiesStream() throws IOException {
+        InputStream cpStream = getClass().getResourceAsStream("/map_positions.properties");
+        if (cpStream != null) {
+            return cpStream;
+        }
+        ClassLoader loader = Thread.currentThread().getContextClassLoader();
+        if (loader != null) {
+            InputStream loaderStream = loader.getResourceAsStream("map_positions.properties");
+            if (loaderStream != null) {
+                return loaderStream;
+            }
+        }
+        Path[] candidates = {
+            PROPERTIES_PATH,
+            Paths.get(".", "resources", "map_positions.properties")
+        };
+        for (Path candidate : candidates) {
+            if (Files.exists(candidate)) {
+                return Files.newInputStream(candidate);
+            }
+        }
+        return null;
     }
 
     public double[] getPosition(String levelName, String placeName) {

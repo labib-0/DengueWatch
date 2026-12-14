@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Properties;
@@ -36,13 +37,12 @@ public class OsmTileClient {
 
     public static final int TILE_SIZE = 256;
 
-    private static final String USER_AGENT =
-            "DengueWatchDhaka/1.0 (University Java Swing Lab Prototype)";
+    private static final String USER_AGENT = "DengueWatch-Dhaka-Desktop/1.0";
     private static final Path DEFAULT_PROPERTIES_PATH = Paths.get("map.properties");
     private static final Path DEFAULT_CACHE_ROOT = Paths.get("data", "tiles");
 
     private final Path propertiesPath;
-    private final Path cacheRoot;
+    private volatile Path cacheRoot;
     private final String cartoUrlTemplate;
     private final String osmUrlTemplate;
     private final String cartoApiKey;
@@ -59,7 +59,7 @@ public class OsmTileClient {
     private volatile boolean anyLiveTileLoaded = false;
 
     public OsmTileClient() {
-        this(DEFAULT_PROPERTIES_PATH, DEFAULT_CACHE_ROOT);
+        this(DEFAULT_PROPERTIES_PATH, resolveWritableCacheRoot(DEFAULT_CACHE_ROOT));
     }
 
     public OsmTileClient(Path propertiesPath, Path cacheRoot) {
@@ -73,7 +73,7 @@ public class OsmTileClient {
                          String cartoUrlTemplate,
                          String osmUrlTemplate) {
         this.propertiesPath = propertiesPath;
-        this.cacheRoot = cacheRoot;
+        this.cacheRoot = cacheRoot != null ? cacheRoot : resolveWritableCacheRoot(DEFAULT_CACHE_ROOT);
         this.cartoUrlTemplate = cartoUrlTemplate;
         this.osmUrlTemplate = osmUrlTemplate;
         this.cartoApiKey = loadCartoApiKey(propertiesPath);
@@ -286,7 +286,11 @@ public class OsmTileClient {
     }
 
     private Path tileDiskPath(TileStyle style, int zoom, int tileX, int tileY) {
-        return cacheRoot.resolve(style.dirName)
+        return tileDiskPath(cacheRoot, style, zoom, tileX, tileY);
+    }
+
+    private static Path tileDiskPath(Path root, TileStyle style, int zoom, int tileX, int tileY) {
+        return root.resolve(style.dirName)
                 .resolve(String.valueOf(zoom))
                 .resolve(String.valueOf(tileX))
                 .resolve(tileY + ".png");
@@ -370,7 +374,7 @@ public class OsmTileClient {
             }
             BufferedImage prepared = prepareForDisplay(style, raw);
             memoryCache.put(cacheKey, prepared);
-            saveTileToDisk(tileDiskPath(style, zoom, tileX, tileY), bytes);
+            saveTileToDisk(style, zoom, tileX, tileY, bytes);
             notifyLoaded(onLoaded);
             return true;
         } catch (IOException | InterruptedException ex) {
@@ -441,15 +445,64 @@ public class OsmTileClient {
         return out;
     }
 
-    private void saveTileToDisk(Path diskFile, byte[] bytes) {
+    private static Path resolveWritableCacheRoot(Path preferred) {
+        if (isDirectoryWritable(preferred)) {
+            return preferred;
+        }
+        return tempCacheRoot();
+    }
+
+    private static Path tempCacheRoot() {
+        return Paths.get(System.getProperty("java.io.tmpdir"), "denguewatch-tiles");
+    }
+
+    private static boolean isDirectoryWritable(Path dir) {
+        if (dir == null) {
+            return false;
+        }
+        try {
+            Files.createDirectories(dir);
+            return Files.isDirectory(dir) && Files.isWritable(dir);
+        } catch (IOException | SecurityException ignored) {
+            return false;
+        }
+    }
+
+    private void saveTileToDisk(TileStyle style, int zoom, int tileX, int tileY, byte[] bytes) {
+        Path primaryFile = tileDiskPath(cacheRoot, style, zoom, tileX, tileY);
+        if (writeTileAtomically(primaryFile, bytes)) {
+            return;
+        }
+        // Fallback to temp directory if working folder is read-only or locked
+        Path fallbackRoot = tempCacheRoot();
+        if (!fallbackRoot.equals(cacheRoot)) {
+            this.cacheRoot = fallbackRoot;
+            writeTileAtomically(tileDiskPath(fallbackRoot, style, zoom, tileX, tileY), bytes);
+        }
+    }
+
+    private static boolean writeTileAtomically(Path diskFile, byte[] bytes) {
+        Path tempFile = null;
         try {
             Path parent = diskFile.getParent();
             if (parent != null) {
                 Files.createDirectories(parent);
+                tempFile = Files.createTempFile(parent, "tile-", ".tmp");
+                Files.write(tempFile, bytes);
+                Files.move(tempFile, diskFile, StandardCopyOption.REPLACE_EXISTING);
+            } else {
+                Files.write(diskFile, bytes);
             }
-            Files.write(diskFile, bytes);
-        } catch (IOException ignored) {
-            // Non-fatal: tile remains cached in memory for this session.
+            return true;
+        } catch (IOException | SecurityException ignored) {
+            return false;
+        } finally {
+            if (tempFile != null) {
+                try {
+                    Files.deleteIfExists(tempFile);
+                } catch (IOException ignored) {
+                }
+            }
         }
     }
 

@@ -163,20 +163,33 @@ public class MapPanel extends JPanel {
     }
 
     private BufferedImage loadImage(String fileName) {
-        Path diskPath = Paths.get("resources", "images", fileName);
-        if (Files.exists(diskPath)) {
-            try {
-                return ImageIO.read(diskPath.toFile());
-            } catch (IOException ignored) {
-                return null;
-            }
-        }
         try (InputStream stream = getClass().getResourceAsStream("/images/" + fileName)) {
             if (stream != null) {
                 return ImageIO.read(stream);
             }
         } catch (IOException ignored) {
-            return null;
+        }
+        ClassLoader loader = Thread.currentThread().getContextClassLoader();
+        if (loader != null) {
+            try (InputStream stream = loader.getResourceAsStream("images/" + fileName)) {
+                if (stream != null) {
+                    return ImageIO.read(stream);
+                }
+            } catch (IOException ignored) {
+            }
+        }
+        Path[] candidates = {
+            Paths.get("resources", "images", fileName),
+            Paths.get(".", "resources", "images", fileName)
+        };
+        for (Path diskPath : candidates) {
+            if (Files.exists(diskPath)) {
+                try {
+                    return ImageIO.read(diskPath.toFile());
+                } catch (IOException ignored) {
+                    return null;
+                }
+            }
         }
         return null;
     }
@@ -810,8 +823,13 @@ public class MapPanel extends JPanel {
             staticBounds = computeStaticBounds();
             BufferedImage fallback = selectOfflineImage();
             if (fallback != null) {
+                Object oldHint = g2.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
+                g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
                 g2.drawImage(fallback, staticBounds.x, staticBounds.y,
                         staticBounds.width, staticBounds.height, null);
+                if (oldHint != null) {
+                    g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, oldHint);
+                }
                 offlineStaticFallback = true;
             }
         }
